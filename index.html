@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>CALC 2.0</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00f5ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CALC 2.0">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #0f0f1a;
+    --surface: #141428;
+    --border: #1e1e3f;
+    --accent: #00f5ff;
+    --accent2: #ff006e;
+    --accent3: #7b2fff;
+    --text: #e0e0ff;
+    --muted: #4a4a7a;
+    --glow: 0 0 20px rgba(0,245,255,0.4);
+    --glow2: 0 0 20px rgba(255,0,110,0.4);
+    --glow3: 0 0 20px rgba(123,47,255,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    height: 100dvh;
+  }
+
+  body {
+    background: var(--bg);
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    overflow-y: auto;
+    padding: 12px;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridMove 20s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes gridMove {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(40px); }
+  }
+
+  /* Floating orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    animation: float 8s ease-in-out infinite;
+  }
+  .orb1 { width: 300px; height: 300px; background: rgba(0,245,255,0.06); top: -100px; right: -100px; }
+  .orb2 { width: 250px; height: 250px; background: rgba(255,0,110,0.06); bottom: -100px; left: -100px; animation-delay: -4s; }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-30px) scale(1.05); }
+  }
+
+  .calculator {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 
+      0 0 60px rgba(0,245,255,0.08),
+      0 0 120px rgba(123,47,255,0.05),
+      inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  @media (max-width: 480px) {
+    body { padding: 8px; align-items: flex-start; padding-top: 16px; }
+    .calculator { padding: 14px; border-radius: 16px; }
+    .calc-header { margin-bottom: 12px; }
+    .display { padding: 12px 14px; margin-bottom: 12px; }
+    .display-main { font-size: 26px; }
+    .sep { margin-bottom: 10px; }
+    .buttons { gap: 7px; }
+    .row { gap: 7px; }
+    button { height: 50px; font-size: 15px; }
+    .btn-fn { height: 36px; font-size: 10px; }
+    .btn-mem { height: 36px; font-size: 9px; }
+    .sci-grid { gap: 6px; margin-bottom: 8px; }
+  }
+
+  @media (max-width: 360px) {
+    button { height: 44px; font-size: 13px; }
+    .display-main { font-size: 22px; }
+    .btn-fn { height: 32px; font-size: 9px; }
+  }
+
+  /* Top decorative bar */
+  .calc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .calc-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: var(--glow);
+  }
+
+  .mode-tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mode-tab {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 9px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: transparent;
+    transition: all 0.2s;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .mode-tab.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,245,255,0.08);
+    box-shadow: var(--glow);
+  }
+
+  /* Display */
+  .display {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .display::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  .display-history {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    min-height: 18px;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .display-main {
+    font-family: 'Orbitron', monospace;
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--text);
+    text-align: right;
+    letter-spacing: 2px;
+    transition: all 0.1s;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .display-main.flash {
+    color: var(--accent);
+    text-shadow: var(--glow);
+  }
+
+  .display-sub {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .display-mode-label {
+    font-size: 9px;
+    color: var(--accent3);
+    letter-spacing: 2px;
+    opacity: 0.7;
+  }
+
+  .display-mem {
+    font-size: 9px;
+    color: var(--accent2);
+    letter-spacing: 2px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .display-mem.active { opacity: 1; }
+
+  /* Separator line */
+  .sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin-bottom: 16px;
+  }
+
+  /* Button grid */
+  .buttons {
+    display: grid;
+    gap: 10px;
+  }
+
+  .row { display: grid; gap: 10px; }
+  .row-4 { grid-template-columns: repeat(4, 1fr); }
+  .row-5 { grid-template-columns: repeat(5, 1fr); }
+
+  button {
+    height: 56px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    transition: all 0.12s;
+    position: relative;
+    overflow: hidden;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.12s;
+    background: white;
+  }
+
+  button:active::before { opacity: 0.1; }
+
+  /* Number buttons */
+  .btn-num {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 400;
+  }
+
+  .btn-num:hover {
+    border-color: rgba(0,245,255,0.3);
+    background: rgba(0,245,255,0.05);
+    color: var(--accent);
+    box-shadow: 0 0 10px rgba(0,245,255,0.1);
+  }
+
+  /* Operator buttons */
+  .btn-op {
+    background: rgba(123,47,255,0.12);
+    border: 1px solid rgba(123,47,255,0.3);
+    color: var(--accent3);
+    font-size: 18px;
+  }
+
+  .btn-op:hover {
+    background: rgba(123,47,255,0.2);
+    border-color: var(--accent3);
+    box-shadow: var(--glow3);
+    color: #a97fff;
+  }
+
+  /* Action buttons (AC, DEL, %) */
+  .btn-action {
+    background: rgba(255,0,110,0.1);
+    border: 1px solid rgba(255,0,110,0.25);
+    color: var(--accent2);
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  .btn-action:hover {
+    background: rgba(255,0,110,0.2);
+    border-color: var(--accent2);
+    box-shadow: var(--glow2);
+  }
+
+  /* Equals button */
+  .btn-eq {
+    background: linear-gradient(135deg, var(--accent), rgba(0,245,255,0.6));
+    border: none;
+    color: #000;
+    font-family: 'Orbitron', monospace;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    box-shadow: 0 0 20px rgba(0,245,255,0.3);
+  }
+
+  .btn-eq:hover {
+    box-shadow: 0 0 40px rgba(0,245,255,0.6);
+    transform: translateY(-1px);
+  }
+
+  .btn-eq:active { transform: translateY(0); }
+
+  /* Special function buttons */
+  .btn-fn {
+    background: rgba(0,245,255,0.06);
+    border: 1px solid rgba(0,245,255,0.15);
+    color: var(--accent);
+    font-size: 12px;
+    letter-spacing: 1px;
+    height: 44px;
+  }
+
+  .btn-fn:hover {
+    background: rgba(0,245,255,0.12);
+    border-color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  /* Memory buttons */
+  .btn-mem {
+    background: rgba(255,0,110,0.06);
+    border: 1px solid rgba(255,0,110,0.15);
+    color: var(--accent2);
+    font-size: 11px;
+    letter-spacing: 1px;
+    height: 44px;
+  }
+
+  .btn-mem:hover {
+    background: rgba(255,0,110,0.12);
+    border-color: var(--accent2);
+    box-shadow: var(--glow2);
+  }
+
+  /* Wide buttons */
+  .btn-zero { grid-column: span 2; }
+
+  /* Sci panel */
+  #sci-panel { display: none; }
+  #sci-panel.active { display: block; }
+
+  .sci-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  /* History panel */
+  .history-panel {
+    margin-top: 16px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    display: none;
+  }
+
+  .history-panel.active { display: block; }
+
+  .history-title {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+  }
+
+  .history-list {
+    max-height: 120px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .history-list::-webkit-scrollbar { width: 2px; }
+  .history-list::-webkit-scrollbar-track { background: transparent; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid transparent;
+  }
+
+  .history-item:hover {
+    background: rgba(0,245,255,0.05);
+    border-color: rgba(0,245,255,0.15);
+  }
+
+  .history-expr { font-size: 10px; color: var(--muted); }
+  .history-result { font-size: 12px; color: var(--text); }
+
+  /* Ripple animation */
+  @keyframes ripple {
+    0% { transform: scale(0); opacity: 0.6; }
+    100% { transform: scale(4); opacity: 0; }
+  }
+
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    width: 20px; height: 20px;
+    background: rgba(0,245,255,0.3);
+    animation: ripple 0.5s ease-out forwards;
+    pointer-events: none;
+    transform-origin: center;
+    top: 50%; left: 50%;
+    margin: -10px;
+  }
+
+  /* Blink cursor */
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  .cursor {
+    display: inline-block;
+    width: 2px; height: 32px;
+    background: var(--accent);
+    margin-left: 4px;
+    vertical-align: middle;
+    animation: blink 1s step-end infinite;
+    box-shadow: var(--glow);
+  }
+
+  /* Error shake */
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)}
+  }
+  .shake { animation: shake 0.4s ease; }
+
+  /* Result pop */
+  @keyframes pop {
+    0%{transform:scale(0.95)} 50%{transform:scale(1.05)} 100%{transform:scale(1)}
+  }
+  .pop { animation: pop 0.25s ease; }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="calculator">
+  <div class="calc-header">
+    <div class="calc-title">CALC 2.0</div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" onclick="switchMode('basic')">BASIC</button>
+      <button class="mode-tab" onclick="switchMode('sci')">SCI</button>
+    </div>
+  </div>
+
+  <!-- Display -->
+  <div class="display" id="display">
+    <div class="display-history" id="history-expr"></div>
+    <div class="display-main" id="main-display">0<span class="cursor"></span></div>
+    <div class="display-sub">
+      <div class="display-mode-label" id="mode-label">BASIC MODE</div>
+      <div class="display-mem" id="mem-label">MEM</div>
+    </div>
+  </div>
+
+  <!-- Scientific panel -->
+  <div id="sci-panel">
+    <div class="sci-grid">
+      <button class="btn-fn" onclick="sciFunc('sin')">sin</button>
+      <button class="btn-fn" onclick="sciFunc('cos')">cos</button>
+      <button class="btn-fn" onclick="sciFunc('tan')">tan</button>
+      <button class="btn-fn" onclick="sciFunc('log')">log</button>
+      <button class="btn-fn" onclick="sciFunc('ln')">ln</button>
+      <button class="btn-fn" onclick="sciFunc('sqrt')">√</button>
+      <button class="btn-fn" onclick="sciFunc('sq')">x²</button>
+      <button class="btn-fn" onclick="sciFunc('cube')">x³</button>
+      <button class="btn-fn" onclick="sciFunc('pow')">xʸ</button>
+      <button class="btn-fn" onclick="sciFunc('pi')">π</button>
+      <button class="btn-fn" onclick="sciFunc('e')">e</button>
+      <button class="btn-fn" onclick="sciFunc('fact')">n!</button>
+      <button class="btn-fn" onclick="sciFunc('abs')">|x|</button>
+      <button class="btn-fn" onclick="sciFunc('inv')">1/x</button>
+      <button class="btn-fn" onclick="sciFunc('neg')">±</button>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:12px;">
+      <button class="btn-mem" onclick="memStore()">MS</button>
+      <button class="btn-mem" onclick="memRecall()">MR</button>
+      <button class="btn-mem" onclick="memAdd()">M+</button>
+      <button class="btn-mem" onclick="memSub()">M−</button>
+      <button class="btn-mem" onclick="memClear()">MC</button>
+    </div>
+  </div>
+
+  <div class="sep"></div>
+
+  <!-- Buttons -->
+  <div class="buttons">
+    <div class="row row-4">
+      <button class="btn-action" onclick="clearAll()">AC</button>
+      <button class="btn-action" onclick="toggleSign()">±</button>
+      <button class="btn-action" onclick="percent()">%</button>
+      <button class="btn-op" onclick="inputOp('/')">÷</button>
+    </div>
+    <div class="row row-4">
+      <button class="btn-num" onclick="inputNum('7')">7</button>
+      <button class="btn-num" onclick="inputNum('8')">8</button>
+      <button class="btn-num" onclick="inputNum('9')">9</button>
+      <button class="btn-op" onclick="inputOp('*')">×</button>
+    </div>
+    <div class="row row-4">
+      <button class="btn-num" onclick="inputNum('4')">4</button>
+      <button class="btn-num" onclick="inputNum('5')">5</button>
+      <button class="btn-num" onclick="inputNum('6')">6</button>
+      <button class="btn-op" onclick="inputOp('-')">−</button>
+    </div>
+    <div class="row row-4">
+      <button class="btn-num" onclick="inputNum('1')">1</button>
+      <button class="btn-num" onclick="inputNum('2')">2</button>
+      <button class="btn-num" onclick="inputNum('3')">3</button>
+      <button class="btn-op" onclick="inputOp('+')">+</button>
+    </div>
+    <div class="row row-4">
+      <button class="btn-num btn-zero" onclick="inputNum('0')">0</button>
+      <button class="btn-num" onclick="inputDot()">.</button>
+      <button class="btn-action" onclick="deleteLast()">⌫</button>
+    </div>
+    <div class="row row-4" style="margin-top:2px;">
+      <button class="btn-op" onclick="inputOp('(')">(</button>
+      <button class="btn-op" onclick="inputOp(')')">)</button>
+      <button class="btn-eq" style="grid-column:span 2" onclick="calculate()">=</button>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-panel" id="hist-panel">
+    <div class="history-title">// HISTORY</div>
+    <div class="history-list" id="hist-list"></div>
+  </div>
+</div>
+
+<script>
+let current = '0';
+let expression = '';
+let memory = 0;
+let historyArr = [];
+let justCalc = false;
+let mode = 'basic';
+let awaitingPow = false;
+let openParens = 0;
+
+const mainDisp = document.getElementById('main-display');
+const histExpr = document.getElementById('history-expr');
+const memLabel = document.getElementById('mem-label');
+const modeLabel = document.getElementById('mode-label');
+
+function updateDisplay(flash = false) {
+  let disp = current.length > 12 ? parseFloat(current).toExponential(6) : current;
+  mainDisp.innerHTML = disp + '<span class="cursor"></span>';
+  if (flash) {
+    mainDisp.classList.add('flash');
+    setTimeout(() => mainDisp.classList.remove('flash'), 300);
+  }
+}
+
+function inputNum(n) {
+  addRipple(event);
+  if (justCalc) { current = n; expression = ''; justCalc = false; }
+  else if (current === '0') current = n;
+  else if (current.length < 15) current += n;
+  updateDisplay();
+}
+
+function inputDot() {
+  addRipple(event);
+  if (justCalc) { current = '0.'; justCalc = false; return; }
+  if (!current.includes('.')) current += '.';
+  updateDisplay();
+}
+
+function inputOp(op) {
+  addRipple(event);
+  if (op === '(') {
+    if (justCalc) { expression = current; current = ''; justCalc = false; }
+    else if (current !== '0' && current !== '') expression += current;
+    expression += '(';
+    openParens++;
+    current = '';
+    histExpr.textContent = expression;
+    return;
+  }
+  if (op === ')') {
+    if (openParens <= 0) return;
+    expression += current + ')';
+    openParens--;
+    current = '';
+    histExpr.textContent = expression;
+    return;
+  }
+  const opSymbols = {'/':'÷','*':'×','-':'−','+':'+'};
+  expression = (justCalc ? current : expression + current) + ' ' + op + ' ';
+  histExpr.textContent = expression.replace(/\//g,'÷').replace(/\*/g,'×').replace(/-/g,'−');
+  current = '';
+  justCalc = false;
+}
+
+function calculate() {
+  addRipple(event);
+  if (!expression && current === '0') return;
+  const fullExpr = expression + current;
+  if (!fullExpr) return;
+  
+  // Close unclosed parens
+  let expr = fullExpr;
+  for (let i = 0; i < openParens; i++) expr += ')';
+  openParens = 0;
+
+  histExpr.textContent = expr.replace(/\//g,'÷').replace(/\*/g,'×').replace(/-/g,'−') + ' =';
+  
+  try {
+    let result = Function('"use strict"; return (' + expr + ')')();
+    if (!isFinite(result)) throw new Error('Sınır dışı');
+    result = parseFloat(result.toFixed(10));
+    
+    historyArr.unshift({ expr: fullExpr, result });
+    if (historyArr.length > 20) historyArr.pop();
+    updateHistory();
+    
+    current = String(result);
+    expression = '';
+    justCalc = true;
+    mainDisp.classList.add('pop');
+    setTimeout(() => mainDisp.classList.remove('pop'), 300);
+    updateDisplay(true);
+  } catch(e) {
+    mainDisp.classList.add('shake');
+    setTimeout(() => mainDisp.classList.remove('shake'), 400);
+    current = 'HATA';
+    updateDisplay();
+    setTimeout(() => { current = '0'; expression = ''; openParens = 0; updateDisplay(); histExpr.textContent = ''; }, 1200);
+  }
+}
+
+function clearAll() {
+  addRipple(event);
+  current = '0'; expression = ''; justCalc = false; openParens = 0;
+  histExpr.textContent = '';
+  updateDisplay();
+}
+
+function deleteLast() {
+  addRipple(event);
+  if (justCalc) { current = '0'; justCalc = false; updateDisplay(); return; }
+  if (current.length <= 1) current = '0';
+  else current = current.slice(0, -1);
+  updateDisplay();
+}
+
+function toggleSign() {
+  addRipple(event);
+  if (current === '0') return;
+  current = current.startsWith('-') ? current.slice(1) : '-' + current;
+  updateDisplay();
+}
+
+function percent() {
+  addRipple(event);
+  current = String(parseFloat(current) / 100);
+  updateDisplay(true);
+}
+
+// Scientific functions
+function sciFunc(fn) {
+  addRipple(event);
+  const val = parseFloat(current);
+  let result;
+  switch(fn) {
+    case 'sin': result = Math.sin(val * Math.PI / 180); break;
+    case 'cos': result = Math.cos(val * Math.PI / 180); break;
+    case 'tan': result = Math.tan(val * Math.PI / 180); break;
+    case 'log': result = Math.log10(val); break;
+    case 'ln': result = Math.log(val); break;
+    case 'sqrt': result = Math.sqrt(val); break;
+    case 'sq': result = val * val; break;
+    case 'cube': result = val * val * val; break;
+    case 'pow': awaitingPow = true; expression = current + ' ** '; histExpr.textContent = current + ' ^ '; current = ''; return;
+    case 'pi': current = String(Math.PI); updateDisplay(true); return;
+    case 'e': current = String(Math.E); updateDisplay(true); return;
+    case 'fact': result = factorial(Math.round(val)); break;
+    case 'abs': result = Math.abs(val); break;
+    case 'inv': result = 1 / val; break;
+    case 'neg': toggleSign(); return;
+  }
+  if (!isFinite(result)) { current = 'HATA'; updateDisplay(); return; }
+  histExpr.textContent = fn + '(' + current + ') =';
+  current = String(parseFloat(result.toFixed(10)));
+  justCalc = true;
+  mainDisp.classList.add('pop');
+  setTimeout(() => mainDisp.classList.remove('pop'), 300);
+  updateDisplay(true);
+}
+
+function factorial(n) {
+  if (n < 0 || n > 170) return Infinity;
+  if (n <= 1) return 1;
+  return n * factorial(n - 1);
+}
+
+// Memory functions
+function memStore() { memory = parseFloat(current); memLabel.classList.add('active'); }
+function memRecall() { current = String(memory); updateDisplay(true); }
+function memAdd() { memory += parseFloat(current); }
+function memSub() { memory -= parseFloat(current); }
+function memClear() { memory = 0; memLabel.classList.remove('active'); }
+
+// Mode switch
+function switchMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-tab').forEach((t,i) => {
+    t.classList.toggle('active', (i === 0 && m === 'basic') || (i === 1 && m === 'sci'));
+  });
+  document.getElementById('sci-panel').classList.toggle('active', m === 'sci');
+  modeLabel.textContent = m === 'sci' ? 'SCIENTIFIC MODE' : 'BASIC MODE';
+  
+  const histPanel = document.getElementById('hist-panel');
+  histPanel.classList.toggle('active', m === 'sci');
+}
+
+function updateHistory() {
+  const list = document.getElementById('hist-list');
+  list.innerHTML = historyArr.slice(0, 10).map((h, i) => `
+    <div class="history-item" onclick="loadHistory(${i})">
+      <span class="history-expr">${h.expr.replace(/\*/g,'×').replace(/\//g,'÷')}</span>
+      <span class="history-result">= ${h.result}</span>
+    </div>
+  `).join('');
+}
+
+function loadHistory(i) {
+  current = String(historyArr[i].result);
+  justCalc = true;
+  expression = '';
+  histExpr.textContent = '';
+  updateDisplay(true);
+}
+
+// Ripple effect
+function addRipple(e) {
+  if (!e || !e.currentTarget) return;
+  const btn = e.currentTarget;
+  const r = document.createElement('span');
+  r.className = 'ripple';
+  btn.appendChild(r);
+  setTimeout(() => r.remove(), 500);
+}
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  if (e.key >= '0' && e.key <= '9') inputNum(e.key);
+  else if (e.key === '.') inputDot();
+  else if (e.key === '+') inputOp('+');
+  else if (e.key === '-') inputOp('-');
+  else if (e.key === '*') inputOp('*');
+  else if (e.key === '/') { e.preventDefault(); inputOp('/'); }
+  else if (e.key === 'Enter' || e.key === '=') calculate();
+  else if (e.key === 'Backspace') deleteLast();
+  else if (e.key === 'Escape') clearAll();
+  else if (e.key === '(') inputOp('(');
+  else if (e.key === ')') inputOp(')');
+  else if (e.key === '%') percent();
+});
+
+updateDisplay();
+
+// PWA Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
